@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import 'models/event_log_entry.dart';
 import 'screens/conversations_test_screen.dart';
+import 'screens/credentials_screen.dart';
 import 'screens/event_log_screen.dart';
 import 'screens/video_test_screen.dart';
 import 'services/twilio_chat_controller.dart';
+import 'services/twilio_credentials_controller.dart';
 import 'services/twilio_video_controller.dart';
 
 void main() {
@@ -22,6 +24,7 @@ class TwilioTestApp extends StatefulWidget {
 
 class _TwilioTestAppState extends State<TwilioTestApp> {
   final List<EventLogEntry> _logs = [];
+  late final TwilioCredentialsController _credentialsController;
   late final TwilioVideoController _videoController;
   late final TwilioChatController _chatController;
   int _currentIndex = 0;
@@ -29,6 +32,7 @@ class _TwilioTestAppState extends State<TwilioTestApp> {
   @override
   void initState() {
     super.initState();
+    _credentialsController = TwilioCredentialsController();
     _videoController = TwilioVideoController(onLog: _addLog);
     _chatController = TwilioChatController(onLog: _addLog);
   }
@@ -52,6 +56,7 @@ class _TwilioTestAppState extends State<TwilioTestApp> {
 
   @override
   void dispose() {
+    _credentialsController.dispose();
     _videoController.dispose();
     _chatController.dispose();
     super.dispose();
@@ -70,8 +75,15 @@ class _TwilioTestAppState extends State<TwilioTestApp> {
         body: IndexedStack(
           index: _currentIndex,
           children: [
-            VideoTestScreen(controller: _videoController),
-            ConversationsTestScreen(controller: _chatController),
+            VideoTestScreen(
+              controller: _videoController,
+              credentialsController: _credentialsController,
+            ),
+            ConversationsTestScreen(
+              controller: _chatController,
+              credentialsController: _credentialsController,
+            ),
+            CredentialsScreen(controller: _credentialsController),
             EventLogScreen(entries: _logs, onClear: _clearLogs),
           ],
         ),
@@ -89,7 +101,13 @@ class _TwilioTestAppState extends State<TwilioTestApp> {
               key: Key('nav_chat_tab'),
               icon: Icon(Icons.chat_outlined),
               selectedIcon: Icon(Icons.chat),
-              label: 'Conversations',
+              label: 'Chat',
+            ),
+            const NavigationDestination(
+              key: Key('nav_creds_tab'),
+              icon: Icon(Icons.key_outlined),
+              selectedIcon: Icon(Icons.key),
+              label: 'Keys',
             ),
             NavigationDestination(
               key: const Key('nav_events_tab'),

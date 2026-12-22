@@ -121,15 +121,41 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      // Enter Twilio API keys in the Keys tab and mint tokens inside the app
+      await tester.tap(find.byKey(const Key('nav_creds_tab')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('creds_account_sid_input')),
+        'AC_dummy_account_sid',
+      );
+      await tester.enterText(
+        find.byKey(const Key('creds_api_key_sid_input')),
+        'SK_dummy_api_key_sid',
+      );
+      await tester.enterText(
+        find.byKey(const Key('creds_api_secret_input')),
+        'dummy_api_secret_value',
+      );
+      await tester.enterText(
+        find.byKey(const Key('creds_service_sid_input')),
+        'IS_dummy_service_sid',
+      );
+      await tapVisible(const Key('creds_gen_video_btn'));
+      expect(find.byKey(const Key('creds_video_jwt_text')), findsOneWidget);
+
+      await tapVisible(const Key('creds_gen_chat_btn'));
+      expect(find.byKey(const Key('creds_chat_jwt_text')), findsOneWidget);
+
+      // Switch back to Video tab and auto-generate + connect
+      await tester.tap(find.byKey(const Key('nav_video_tab')));
+      await tester.pumpAndSettle();
+
       // Video tab: permissions + connect + preview UiKitView
       await tapVisible(const Key('video_permissions_btn'));
       expect(find.text('Camera & microphone granted'), findsOneWidget);
 
-      await tester.ensureVisible(find.byKey(const Key('video_token_input')));
-      await tester.enterText(
-        find.byKey(const Key('video_token_input')),
-        'mock-video-jwt',
-      );
+      await tapVisible(const Key('video_generate_token_btn'));
       await tapVisible(const Key('video_connect_btn'));
       expect(find.textContaining('Connecting to ios-test-room'), findsOneWidget);
 
@@ -160,11 +186,7 @@ void main() {
         'Platform: iOS 18.2',
       );
 
-      await tester.ensureVisible(find.byKey(const Key('chat_token_input')));
-      await tester.enterText(
-        find.byKey(const Key('chat_token_input')),
-        'mock-chat-jwt',
-      );
+      await tapVisible(const Key('chat_generate_token_btn'));
       await tapVisible(const Key('chat_initialize_btn'));
       expect(find.text('Client initialized'), findsOneWidget);
 

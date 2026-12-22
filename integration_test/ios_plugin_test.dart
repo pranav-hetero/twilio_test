@@ -3,18 +3,65 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:twilio_conversations_chat/twilio_conversations_chat.dart';
+import 'package:twilio_test/services/twilio_token_generator.dart';
 import 'package:twilio_video/twilio_video.dart';
 
-/// Optional live JWT tokens for end-to-end Twilio server verification on iOS.
-const _videoToken = String.fromEnvironment('TWILIO_VIDEO_TOKEN');
+const _envAccountSid = String.fromEnvironment('TWILIO_ACCOUNT_SID');
+const _envApiKeySid = String.fromEnvironment('TWILIO_API_KEY_SID');
+const _envApiSecret = String.fromEnvironment('TWILIO_API_SECRET');
+const _envServiceSid = String.fromEnvironment(
+  'TWILIO_CONVERSATIONS_SERVICE_SID',
+);
+const _envIdentity = String.fromEnvironment(
+  'TWILIO_IDENTITY',
+  defaultValue: 'ios-integration-tester',
+);
+
+const _rawVideoToken = String.fromEnvironment('TWILIO_VIDEO_TOKEN');
 const _roomName = String.fromEnvironment(
   'TWILIO_ROOM_NAME',
   defaultValue: 'ios-integration-room',
 );
-const _chatToken = String.fromEnvironment('TWILIO_CHAT_TOKEN');
+const _rawChatToken = String.fromEnvironment('TWILIO_CHAT_TOKEN');
+
+String _resolveVideoToken() {
+  if (_rawVideoToken.isNotEmpty) return _rawVideoToken;
+  if (_envAccountSid.isNotEmpty &&
+      _envApiKeySid.isNotEmpty &&
+      _envApiSecret.isNotEmpty) {
+    return TwilioTokenGenerator.generateVideoToken(
+      accountSid: _envAccountSid,
+      apiKeySid: _envApiKeySid,
+      apiKeySecret: _envApiSecret,
+      identity: _envIdentity,
+      roomName: _roomName,
+    );
+  }
+  return '';
+}
+
+String _resolveChatToken() {
+  if (_rawChatToken.isNotEmpty) return _rawChatToken;
+  if (_envAccountSid.isNotEmpty &&
+      _envApiKeySid.isNotEmpty &&
+      _envApiSecret.isNotEmpty &&
+      _envServiceSid.isNotEmpty) {
+    return TwilioTokenGenerator.generateChatToken(
+      accountSid: _envAccountSid,
+      apiKeySid: _envApiKeySid,
+      apiKeySecret: _envApiSecret,
+      identity: _envIdentity,
+      chatServiceSid: _envServiceSid,
+    );
+  }
+  return '';
+}
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  final videoToken = _resolveVideoToken();
+  final chatToken = _resolveChatToken();
 
   group('twilio_conversations_chat iOS integration', () {
     final chat = TwilioConversations.instance;
@@ -70,12 +117,12 @@ void main() {
     });
 
     testWidgets(
-      'live E2E conversation lifecycle (requires --dart-define=TWILIO_CHAT_TOKEN)',
+      'live E2E conversation lifecycle (uses TWILIO_CHAT_TOKEN or API keys)',
       (tester) async {
         final readyFuture = chat.events.firstWhere(
           (e) => e is ClientReadyEvent,
         );
-        await chat.initialize(_chatToken);
+        await chat.initialize(chatToken);
         await readyFuture.timeout(const Duration(seconds: 15));
 
         final conv = await chat.createConversation(
@@ -92,7 +139,7 @@ void main() {
         await chat.leaveConversation(conv.sid);
         await chat.shutdown();
       },
-      skip: _chatToken.isEmpty,
+      skip: chatToken.isEmpty,
     );
   });
 
@@ -132,14 +179,14 @@ void main() {
     });
 
     testWidgets(
-      'live E2E video room connect (requires --dart-define=TWILIO_VIDEO_TOKEN)',
+      'live E2E video room connect (uses TWILIO_VIDEO_TOKEN or API keys)',
       (tester) async {
         final connectedFuture = TwilioVideo.events.firstWhere(
           (e) => e is RoomConnectedEvent || e is RoomConnectFailedEvent,
         );
 
         final initial = await TwilioVideo.connect(
-          token: _videoToken,
+          token: videoToken,
           roomName: _roomName,
           options: const TwilioConnectOptions(
             enableAudio: true,
@@ -156,7 +203,7 @@ void main() {
         await TwilioVideo.disconnect();
         await TwilioVideo.dispose();
       },
-      skip: _videoToken.isEmpty,
+      skip: videoToken.isEmpty,
     );
   });
 }

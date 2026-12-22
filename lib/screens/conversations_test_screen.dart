@@ -3,14 +3,20 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../services/twilio_chat_controller.dart';
+import '../services/twilio_credentials_controller.dart';
 
 const _defaultChatToken = String.fromEnvironment('TWILIO_CHAT_TOKEN');
 
 /// Interactive test lab for all 14 [TwilioConversations] methods and events.
 class ConversationsTestScreen extends StatefulWidget {
   final TwilioChatController controller;
+  final TwilioCredentialsController? credentialsController;
 
-  const ConversationsTestScreen({super.key, required this.controller});
+  const ConversationsTestScreen({
+    super.key,
+    required this.controller,
+    this.credentialsController,
+  });
 
   @override
   State<ConversationsTestScreen> createState() =>
@@ -85,10 +91,41 @@ class _ConversationsTestScreenState extends State<ConversationsTestScreen> {
                     TextField(
                       key: const Key('chat_token_input'),
                       controller: _tokenController,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Conversations Access Token (JWT)',
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                         isDense: true,
+                        suffixIcon:
+                            widget.credentialsController == null
+                                ? null
+                                : IconButton(
+                                  key: const Key('chat_generate_token_btn'),
+                                  tooltip: 'Generate JWT from Keys tab',
+                                  icon: const Icon(Icons.key),
+                                  onPressed: () {
+                                    final token =
+                                        widget.credentialsController!
+                                            .generateChatToken();
+                                    if (token != null) {
+                                      _tokenController.text = token;
+                                    } else if (widget
+                                            .credentialsController!
+                                            .lastError !=
+                                        null) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            widget
+                                                .credentialsController!
+                                                .lastError!,
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  },
+                                ),
                       ),
                       maxLines: 2,
                     ),
@@ -108,9 +145,22 @@ class _ConversationsTestScreenState extends State<ConversationsTestScreen> {
                           onPressed:
                               ctrl.isBusy
                                   ? null
-                                  : () => ctrl.initialize(
-                                    _tokenController.text.trim(),
-                                  ),
+                                  : () {
+                                    var token = _tokenController.text.trim();
+                                    if (token.isEmpty &&
+                                        widget.credentialsController
+                                                ?.hasChatCredentials ==
+                                            true) {
+                                      final generated =
+                                          widget.credentialsController!
+                                              .generateChatToken();
+                                      if (generated != null) {
+                                        token = generated;
+                                        _tokenController.text = generated;
+                                      }
+                                    }
+                                    ctrl.initialize(token);
+                                  },
                           child: const Text('Initialize'),
                         ),
                         OutlinedButton(
@@ -118,9 +168,21 @@ class _ConversationsTestScreenState extends State<ConversationsTestScreen> {
                           onPressed:
                               ctrl.isBusy
                                   ? null
-                                  : () => ctrl.updateToken(
-                                    _tokenController.text.trim(),
-                                  ),
+                                  : () {
+                                    var token = _tokenController.text.trim();
+                                    if (widget.credentialsController
+                                            ?.hasChatCredentials ==
+                                        true) {
+                                      final generated =
+                                          widget.credentialsController!
+                                              .generateChatToken();
+                                      if (generated != null && token.isEmpty) {
+                                        token = generated;
+                                        _tokenController.text = generated;
+                                      }
+                                    }
+                                    ctrl.updateToken(token);
+                                  },
                           child: const Text('Update Token'),
                         ),
                         OutlinedButton(

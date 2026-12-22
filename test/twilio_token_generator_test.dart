@@ -1,0 +1,114 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:twilio_test/services/twilio_token_generator.dart';
+
+Map<String, dynamic> _decodeJwtPart(String part) {
+  final normalized = base64Url.normalize(part);
+  final jsonStr = utf8.decode(base64Url.decode(normalized));
+  return jsonDecode(jsonStr) as Map<String, dynamic>;
+}
+
+void main() {
+  const accountSid = 'AC_dummy_account_sid_for_unit_test';
+  const apiKeySid = 'SK_dummy_api_key_sid_for_unit_test';
+  const apiKeySecret = 'dummy_secret_for_unit_test';
+  const serviceSid = 'IS_dummy_service_sid_for_unit_test';
+
+  group('TwilioTokenGenerator', () {
+    test('generates valid HS256 Twilio Video JWT with FPA header and grants', () {
+      final fixedNow = DateTime.utc(2026, 12, 22, 10, 0, 0);
+      final jwt = TwilioTokenGenerator.generateVideoToken(
+        accountSid: accountSid,
+        apiKeySid: apiKeySid,
+        apiKeySecret: apiKeySecret,
+        identity: 'ios-user-1',
+        roomName: 'ios-room-1',
+        ttlSeconds: 1800,
+        now: fixedNow,
+      );
+
+      final parts = jwt.split('.');
+      expect(parts.length, 3);
+
+      final header = _decodeJwtPart(parts[0]);
+      expect(header, {'typ': 'JWT', 'alg': 'HS256', 'cty': 'twilio-fpa;v=1'});
+
+      final payload = _decodeJwtPart(parts[1]);
+      final expectedIat = fixedNow.millisecondsSinceEpoch ~/ 1000;
+      expect(payload['iss'], apiKeySid);
+      expect(payload['sub'], accountSid);
+      expect(payload['iat'], expectedIat);
+      expect(payload['nbf'], expectedIat);
+      expect(payload['exp'], expectedIat + 1800);
+      expect((payload['jti'] as String).startsWith('$apiKeySid-$expectedIat-'), isTrue);
+      expect(payload['grants'], {
+        'identity': 'ios-user-1',
+        'video': {'room': 'ios-room-1'},
+      });
+
+      final expectedSig = base64Url
+          .encode(
+            Hmac(sha256, utf8.encode(apiKeySecret))
+                .convert(utf8.encode('${parts[0]}.${parts[1]}'))
+                .bytes,
+          )
+          .replaceAll('=', '');
+      expect(parts[2], expectedSig);
+    });
+
+    test('generates valid Twilio Conversations JWT with ChatGrant', () {
+      final jwt = TwilioTokenGenerator.generateChatToken(
+        accountSid: accountSid,
+        apiKeySid: apiKeySid,
+        apiKeySecret: apiKeySecret,
+        identity: 'chat-user-1',
+        chatServiceSid: serviceSid,
+      );
+
+      final parts = jwt.split('.');
+      expect(parts.length, 3);
+
+      final payload = _decodeJwtPart(parts[1]);
+      expect(payload['grants'], {
+        'identity': 'chat-user-1',
+        'chat': {'service_sid': serviceSid},
+      });
+    });
+
+    test('validates required inputs and TTL bounds', () {
+      expect(
+        () => TwilioTokenGenerator.generateVideoToken(
+          accountSid: '',
+          apiKeySid: apiKeySid,
+          apiKeySecret: apiKeySecret,
+          identity: 'user',
+        ),
+        throwsArgumentError,
+      );
+
+      expect(
+        () => TwilioTokenGenerator.generateChatToken(
+          accountSid: accountSid,
+          apiKeySid: apiKeySid,
+          apiKeySecret: apiKeySecret,
+          identity: 'user',
+          chatServiceSid: '',
+        ),
+        throwsArgumentError,
+      );
+
+      expect(
+        () => TwilioTokenGenerator.generateVideoToken(
+          accountSid: accountSid,
+          apiKeySid: apiKeySid,
+          apiKeySecret: apiKeySecret,
+          identity: 'user',
+          ttlSeconds: 90000,
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+}

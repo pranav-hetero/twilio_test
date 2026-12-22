@@ -10,19 +10,24 @@ Flutter test harness and automated verification suite for [`twilio_video`](https
 - `test/`: Unit, iOS method/event channel contract, and widget tests.
 - `integration_test/ios_plugin_test.dart`: On-device / Simulator iOS integration tests (with optional `--dart-define` live Twilio JWT verification).
 
-## Twilio Tokens (`env.json`)
+## Twilio Credentials & In-App Token Generation (`env.json`)
 
-Fill in `env.json` on your test machine (add `env.json` to `.gitignore` before committing real tokens):
+You can enter your Twilio API keys directly in the **Keys** tab inside the app to mint Video and Conversations Access Token JWTs on the fly, or pre-load them from `env.json` on your Mac (add `env.json` to `.gitignore` before adding real credentials):
 
 ```json
 {
-  "TWILIO_VIDEO_TOKEN": "",
+  "TWILIO_ACCOUNT_SID": "",
+  "TWILIO_API_KEY_SID": "",
+  "TWILIO_API_SECRET": "",
+  "TWILIO_CONVERSATIONS_SERVICE_SID": "",
+  "TWILIO_IDENTITY": "ios-tester",
   "TWILIO_ROOM_NAME": "ios-test-room",
+  "TWILIO_VIDEO_TOKEN": "",
   "TWILIO_CHAT_TOKEN": ""
 }
 ```
 
-Pass `--dart-define-from-file=env.json` to pre-fill the app UI and run the live integration tests.
+Pass `--dart-define-from-file=env.json` to pre-fill the app UI (and auto-generate tokens when connecting/initializing or running live integration tests).
 
 ## Running Automated Tests
 

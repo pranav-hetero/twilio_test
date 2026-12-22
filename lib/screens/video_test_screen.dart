@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:twilio_video/twilio_video.dart';
 
+import '../services/twilio_credentials_controller.dart';
 import '../services/twilio_video_controller.dart';
 
 const _defaultVideoToken = String.fromEnvironment('TWILIO_VIDEO_TOKEN');
@@ -12,8 +13,13 @@ const _defaultRoomName = String.fromEnvironment(
 /// Interactive test lab for all [TwilioVideo] methods, events, and [TwilioVideoView].
 class VideoTestScreen extends StatefulWidget {
   final TwilioVideoController controller;
+  final TwilioCredentialsController? credentialsController;
 
-  const VideoTestScreen({super.key, required this.controller});
+  const VideoTestScreen({
+    super.key,
+    required this.controller,
+    this.credentialsController,
+  });
 
   @override
   State<VideoTestScreen> createState() => _VideoTestScreenState();
@@ -81,10 +87,42 @@ class _VideoTestScreenState extends State<VideoTestScreen> {
                     TextField(
                       key: const Key('video_token_input'),
                       controller: _tokenController,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Twilio Video Access Token (JWT)',
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                         isDense: true,
+                        suffixIcon:
+                            widget.credentialsController == null
+                                ? null
+                                : IconButton(
+                                  key: const Key('video_generate_token_btn'),
+                                  tooltip: 'Generate JWT from Keys tab',
+                                  icon: const Icon(Icons.key),
+                                  onPressed: () {
+                                    final token = widget.credentialsController!
+                                        .generateVideoToken(
+                                          roomName: _roomController.text,
+                                        );
+                                    if (token != null) {
+                                      _tokenController.text = token;
+                                    } else if (widget
+                                            .credentialsController!
+                                            .lastError !=
+                                        null) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            widget
+                                                .credentialsController!
+                                                .lastError!,
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  },
+                                ),
                       ),
                       maxLines: 2,
                     ),
@@ -140,19 +178,36 @@ class _VideoTestScreenState extends State<VideoTestScreen> {
                           onPressed:
                               ctrl.isBusy
                                   ? null
-                                  : () => ctrl.connect(
-                                    token: _tokenController.text,
-                                    roomName: _roomController.text,
-                                    options: TwilioConnectOptions(
-                                      enableAudio: _enableAudio,
-                                      enableVideo: _enableVideo,
-                                      enableDataTracks: _enableDataTracks,
-                                      enableDominantSpeaker:
-                                          _enableDominantSpeaker,
-                                      enableNetworkQuality:
-                                          _enableNetworkQuality,
-                                    ),
-                                  ),
+                                  : () {
+                                    var token = _tokenController.text.trim();
+                                    if (token.isEmpty &&
+                                        widget.credentialsController
+                                                ?.hasVideoCredentials ==
+                                            true) {
+                                      final generated = widget
+                                          .credentialsController!
+                                          .generateVideoToken(
+                                            roomName: _roomController.text,
+                                          );
+                                      if (generated != null) {
+                                        token = generated;
+                                        _tokenController.text = generated;
+                                      }
+                                    }
+                                    ctrl.connect(
+                                      token: token,
+                                      roomName: _roomController.text,
+                                      options: TwilioConnectOptions(
+                                        enableAudio: _enableAudio,
+                                        enableVideo: _enableVideo,
+                                        enableDataTracks: _enableDataTracks,
+                                        enableDominantSpeaker:
+                                            _enableDominantSpeaker,
+                                        enableNetworkQuality:
+                                            _enableNetworkQuality,
+                                      ),
+                                    );
+                                  },
                           icon: const Icon(Icons.videocam),
                           label: const Text('Connect'),
                         ),
