@@ -37,11 +37,15 @@ flutter analyze
 flutter test -r expanded
 ```
 
-## Running on iOS (macOS + Xcode)
+## Running on iOS (macOS + Xcode 15+)
 
-1. Install iOS pods:
+Both `twilio_video` (`0.1.1`) and `twilio_conversations_chat` (`0.1.2`) depend on newer Twilio iOS SDK versions (`TwilioVideo >= 5.11.3`, `TwilioConversationsClient >= 4.0.9`) that are distributed via **Swift Package Manager (SwiftPM)** rather than CocoaPods Trunk.
+
+1. Enable Swift Package Manager in Flutter (skip `pod install`):
    ```bash
-   cd ios && pod install && cd ..
+   flutter config --enable-swift-package-manager
+   flutter clean
+   flutter pub get
    ```
 2. Launch the manual test app on an iOS Simulator or iPhone:
    ```bash
