@@ -249,6 +249,16 @@ class TwilioVideoController extends ChangeNotifier {
         _setError(
           'Track subscribe failed ($code) p=$participantSid t=$trackSid: $message',
         );
+      case TrackPublicationFailedEvent(
+        :final participantSid,
+        :final trackName,
+        :final trackType,
+        :final code,
+        :final message,
+      ):
+        _setError(
+          'Track publish failed ($code) p=$participantSid name=$trackName ($trackType): $message',
+        );
       case TrackEnabledEvent(:final participantSid, :final trackSid):
         _log('trackEnabled', 'participant=$participantSid track=$trackSid');
       case TrackDisabledEvent(:final participantSid, :final trackSid):

@@ -318,7 +318,7 @@ void main() {
           'eventType': 'clientConnectionStateChanged',
           'data': {'connectionState': 'connected'},
         },
-        // Documented iOS Swift sync status quirk: emits "synchronizing" here.
+        // iOS emits "synchronizing" during .started / .conversationsListCompleted.
         {
           'eventType': 'clientConnectionStateChanged',
           'data': {'connectionState': 'synchronizing'},
@@ -436,7 +436,7 @@ void main() {
       );
       expect(
         (received[2] as ClientConnectionStateChangedEvent).connectionState,
-        TwilioConnectionState.unknown,
+        TwilioConnectionState.synchronizing,
       );
       expect(received[3], isA<ClientTokenAboutToExpireEvent>());
       expect(received[4], isA<ClientTokenExpiredEvent>());

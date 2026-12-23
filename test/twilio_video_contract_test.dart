@@ -156,6 +156,25 @@ void main() {
       expect(calls[1].arguments, {'enabled': false});
       expect(calls[3].arguments, {'message': 'ping-ios'});
     });
+
+    test('publishData throws PUBLISH_DATA_FAILED when native returns false', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(methodChannel, (call) async {
+            if (call.method == 'publishData') return false;
+            return null;
+          });
+
+      await expectLater(
+        TwilioVideo.publishData('no-track'),
+        throwsA(
+          isA<PlatformException>().having(
+            (e) => e.code,
+            'code',
+            'PUBLISH_DATA_FAILED',
+          ),
+        ),
+      );
+    });
   });
 
   group('twilio_video iOS EventChannel parsing', () {
@@ -301,6 +320,16 @@ void main() {
           },
         },
         {
+          'event': 'trackPublicationFailed',
+          'data': {
+            'participantSid': 'PA_LOCAL',
+            'trackName': 'camera',
+            'trackType': 'video',
+            'code': 53400,
+            'message': 'Publication failed',
+          },
+        },
+        {
           'event': 'trackEnabled',
           'data': {'participantSid': 'PA_2', 'trackSid': 'MT_RV1'},
         },
@@ -358,14 +387,15 @@ void main() {
       expect(received[12], isA<TrackSubscribedEvent>());
       expect(received[13], isA<TrackUnsubscribedEvent>());
       expect(received[14], isA<TrackSubscriptionFailedEvent>());
-      expect(received[15], isA<TrackEnabledEvent>());
-      expect(received[16], isA<TrackDisabledEvent>());
-      expect(received[17], isA<DataTrackMessageEvent>());
-      expect(received[18], isA<DominantSpeakerChangedEvent>());
-      expect((received[19] as NetworkQualityChangedEvent).level, NetworkQualityLevel.five);
-      expect((received[20] as CameraSwitchedEvent).isFrontCamera, isFalse);
-      expect(received[21], isA<TwilioErrorEvent>());
-      expect(received[22], isA<UnknownTwilioEvent>());
+      expect(received[15], isA<TrackPublicationFailedEvent>());
+      expect(received[16], isA<TrackEnabledEvent>());
+      expect(received[17], isA<TrackDisabledEvent>());
+      expect(received[18], isA<DataTrackMessageEvent>());
+      expect(received[19], isA<DominantSpeakerChangedEvent>());
+      expect((received[20] as NetworkQualityChangedEvent).level, NetworkQualityLevel.five);
+      expect((received[21] as CameraSwitchedEvent).isFrontCamera, isFalse);
+      expect(received[22], isA<TwilioErrorEvent>());
+      expect(received[23], isA<UnknownTwilioEvent>());
     });
   });
 

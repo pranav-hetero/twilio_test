@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:twilio_conversations_chat/twilio_conversations_chat.dart';
@@ -155,7 +156,16 @@ void main() {
       final switched = await TwilioVideo.switchCamera();
       expect(switched, isA<bool>());
 
-      await TwilioVideo.publishData('idle-test');
+      await expectLater(
+        TwilioVideo.publishData('idle-test'),
+        throwsA(
+          isA<PlatformException>().having(
+            (e) => e.code,
+            'code',
+            'PUBLISH_DATA_FAILED',
+          ),
+        ),
+      );
       await TwilioVideo.disconnect();
       await TwilioVideo.dispose();
     });
