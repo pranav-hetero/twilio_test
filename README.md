@@ -1,6 +1,6 @@
 # twilio_test
 
-Flutter test harness and automated verification suite for [`twilio_video`](https://pub.dev/packages/twilio_video) (`0.1.2`) and [`twilio_conversations_chat`](https://pub.dev/packages/twilio_conversations_chat) (`0.1.3`), configured primarily for **iOS 15.0+**.
+Flutter test harness and automated verification suite for [`twilio_video`](https://pub.dev/packages/twilio_video) (`0.1.3`) and [`twilio_conversations_chat`](https://pub.dev/packages/twilio_conversations_chat) (`0.1.4`), configured primarily for **iOS 15.0+**.
 
 ## App & Test Structure
 
@@ -39,7 +39,7 @@ flutter test -r expanded
 
 ## Running on iOS (macOS + Xcode 15+)
 
-Both `twilio_video` (`0.1.2`) and `twilio_conversations_chat` (`0.1.3`) depend on newer Twilio iOS SDK versions (`TwilioVideo >= 5.11.3`, `TwilioConversationsClient >= 4.0.9`) that are distributed via **Swift Package Manager (SwiftPM)** rather than CocoaPods Trunk.
+Both `twilio_video` (`0.1.3`) and `twilio_conversations_chat` (`0.1.4`) depend on newer Twilio iOS SDK versions (`TwilioVideo >= 5.11.3`, `TwilioConversationsClient >= 4.0.9`) that are distributed via **Swift Package Manager (SwiftPM)** rather than CocoaPods Trunk.
 
 1. Enable Swift Package Manager in Flutter (skip `pod install`):
    ```bash

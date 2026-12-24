@@ -31,8 +31,8 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  twilio_video: ^0.1.2
-  twilio_conversations_chat: ^0.1.3
+  twilio_video: ^0.1.3
+  twilio_conversations_chat: ^0.1.4
   crypto: ^3.0.8
 
 dev_dependencies:

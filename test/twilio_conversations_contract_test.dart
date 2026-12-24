@@ -323,6 +323,10 @@ void main() {
           'eventType': 'clientConnectionStateChanged',
           'data': {'connectionState': 'synchronizing'},
         },
+        {
+          'eventType': 'clientConnectionStateChanged',
+          'data': {'connectionState': 'error'},
+        },
         {'eventType': 'clientTokenAboutToExpire', 'data': <String, dynamic>{}},
         {'eventType': 'clientTokenExpired', 'data': <String, dynamic>{}},
         {
@@ -438,24 +442,28 @@ void main() {
         (received[2] as ClientConnectionStateChangedEvent).connectionState,
         TwilioConnectionState.synchronizing,
       );
-      expect(received[3], isA<ClientTokenAboutToExpireEvent>());
-      expect(received[4], isA<ClientTokenExpiredEvent>());
-      expect(received[5], isA<ConversationAddedEvent>());
-      expect(received[6], isA<ConversationRemovedEvent>());
-      expect(received[7], isA<ConversationUpdatedEvent>());
-      expect(received[8], isA<ConversationJoinedEvent>());
-      expect(received[9], isA<ConversationLeftEvent>());
-      expect(received[10], isA<ParticipantJoinedEvent>());
-      expect(received[11], isA<ParticipantLeftEvent>());
-      expect(received[12], isA<ParticipantUpdatedEvent>());
-      expect(received[13], isA<MessageAddedEvent>());
-      expect(received[14], isA<MessageRemovedEvent>());
-      expect(received[15], isA<MessageUpdatedEvent>());
-      expect(received[16], isA<TypingStartedEvent>());
-      expect(received[17], isA<TypingEndedEvent>());
-      expect(received[18], isA<UserUpdatedEvent>());
-      expect(received[19], isA<TwilioErrorEvent>());
-      expect(received[20], isA<UnknownEvent>());
+      expect(
+        (received[3] as ClientConnectionStateChangedEvent).connectionState,
+        TwilioConnectionState.error,
+      );
+      expect(received[4], isA<ClientTokenAboutToExpireEvent>());
+      expect(received[5], isA<ClientTokenExpiredEvent>());
+      expect(received[6], isA<ConversationAddedEvent>());
+      expect(received[7], isA<ConversationRemovedEvent>());
+      expect(received[8], isA<ConversationUpdatedEvent>());
+      expect(received[9], isA<ConversationJoinedEvent>());
+      expect(received[10], isA<ConversationLeftEvent>());
+      expect(received[11], isA<ParticipantJoinedEvent>());
+      expect(received[12], isA<ParticipantLeftEvent>());
+      expect(received[13], isA<ParticipantUpdatedEvent>());
+      expect(received[14], isA<MessageAddedEvent>());
+      expect(received[15], isA<MessageRemovedEvent>());
+      expect(received[16], isA<MessageUpdatedEvent>());
+      expect(received[17], isA<TypingStartedEvent>());
+      expect(received[18], isA<TypingEndedEvent>());
+      expect(received[19], isA<UserUpdatedEvent>());
+      expect(received[20], isA<TwilioErrorEvent>());
+      expect(received[21], isA<UnknownEvent>());
     });
   });
 }
