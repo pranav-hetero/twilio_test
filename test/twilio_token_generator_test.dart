@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twilio_test/services/twilio_credentials_controller.dart';
 import 'package:twilio_test/services/twilio_token_generator.dart';
 
 Map<String, dynamic> _decodeJwtPart(String part) {
@@ -109,6 +110,36 @@ void main() {
         ),
         throwsArgumentError,
       );
+    });
+
+    test('TwilioCredentialsController auto-generates tokens on init when keys are set', () {
+      final controller = TwilioCredentialsController(
+        accountSid: accountSid,
+        apiKeySid: apiKeySid,
+        apiKeySecret: apiKeySecret,
+        chatServiceSid: serviceSid,
+        identity: 'auto-user',
+        defaultRoomName: 'auto-room',
+      );
+
+      expect(controller.lastGeneratedVideoToken, isNotNull);
+      expect(controller.lastGeneratedChatToken, isNotNull);
+
+      final videoPayload = _decodeJwtPart(
+        controller.lastGeneratedVideoToken!.split('.')[1],
+      );
+      expect(videoPayload['grants'], {
+        'identity': 'auto-user',
+        'video': {'room': 'auto-room'},
+      });
+
+      final chatPayload = _decodeJwtPart(
+        controller.lastGeneratedChatToken!.split('.')[1],
+      );
+      expect(chatPayload['grants'], {
+        'identity': 'auto-user',
+        'chat': {'service_sid': serviceSid},
+      });
     });
   });
 }

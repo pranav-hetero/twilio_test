@@ -12,20 +12,44 @@ const _envIdentity = String.fromEnvironment(
   'TWILIO_IDENTITY',
   defaultValue: 'ios-tester',
 );
+const _envRoomName = String.fromEnvironment(
+  'TWILIO_ROOM_NAME',
+  defaultValue: 'ios-test-room',
+);
 
 /// Shared Twilio credential state for generating Video & Conversations JWTs
 /// directly inside the test app.
 class TwilioCredentialsController extends ChangeNotifier {
-  String _accountSid = _envAccountSid;
-  String _apiKeySid = _envApiKeySid;
-  String _apiKeySecret = _envApiSecret;
-  String _chatServiceSid = _envServiceSid;
-  String _identity = _envIdentity;
+  String _accountSid;
+  String _apiKeySid;
+  String _apiKeySecret;
+  String _chatServiceSid;
+  String _identity;
   int _ttlSeconds = 3600;
 
   String? _lastGeneratedVideoToken;
   String? _lastGeneratedChatToken;
   String? _lastError;
+
+  TwilioCredentialsController({
+    String accountSid = _envAccountSid,
+    String apiKeySid = _envApiKeySid,
+    String apiKeySecret = _envApiSecret,
+    String chatServiceSid = _envServiceSid,
+    String identity = _envIdentity,
+    String defaultRoomName = _envRoomName,
+  }) : _accountSid = accountSid,
+       _apiKeySid = apiKeySid,
+       _apiKeySecret = apiKeySecret,
+       _chatServiceSid = chatServiceSid,
+       _identity = identity {
+    if (hasVideoCredentials) {
+      generateVideoToken(roomName: defaultRoomName);
+    }
+    if (hasChatCredentials) {
+      generateChatToken();
+    }
+  }
 
   String get accountSid => _accountSid;
   String get apiKeySid => _apiKeySid;
