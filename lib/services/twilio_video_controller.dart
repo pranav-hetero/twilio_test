@@ -88,6 +88,19 @@ class TwilioVideoController extends ChangeNotifier {
     }
 
     return _runGuarded<RoomInfo?>('connect', () async {
+      if ((options.enableAudio || options.enableVideo) &&
+          !_permissionsGranted) {
+        final granted = await TwilioVideo.requestPermissions();
+        _permissionsGranted = granted;
+        _log('requestPermissions', 'auto granted=$granted', isError: !granted);
+        if (!granted) {
+          _lastError =
+              'Camera & microphone permissions are required before connecting';
+          _lastStatusMessage = 'Permissions denied';
+          return null;
+        }
+      }
+
       _audioEnabled = options.enableAudio;
       _videoEnabled = options.enableVideo;
       final info = await TwilioVideo.connect(

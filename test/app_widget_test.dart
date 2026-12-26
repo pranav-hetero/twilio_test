@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twilio_test/main.dart';
+import 'package:twilio_test/models/event_log_entry.dart';
 import 'package:twilio_test/screens/event_log_screen.dart';
+import 'package:twilio_test/services/twilio_video_controller.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -238,5 +240,42 @@ void main() {
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
+  });
+
+  test('TwilioVideoController auto-requests permissions before connect', () async {
+    final invoked = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(videoChannel, (call) async {
+          invoked.add(call.method);
+          if (call.method == 'requestPermissions') return true;
+          if (call.method == 'connect') {
+            return {
+              'sid': 'RM_AUTO',
+              'name': 'auto-room',
+              'state': 'connecting',
+              'localParticipant': {
+                'sid': '',
+                'identity': '',
+                'isLocal': true,
+                'audioTracks': <dynamic>[],
+                'videoTracks': <dynamic>[],
+                'dataTracks': <dynamic>[],
+              },
+              'remoteParticipants': <dynamic>[],
+            };
+          }
+          return null;
+        });
+
+    final logs = <EventLogEntry>[];
+    final controller = TwilioVideoController(onLog: logs.add);
+    addTearDown(controller.dispose);
+
+    final room = await controller.connect(
+      token: 'jwt-token',
+      roomName: 'auto-room',
+    );
+    expect(room, isNotNull);
+    expect(invoked, ['requestPermissions', 'connect']);
   });
 }
