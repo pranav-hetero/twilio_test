@@ -4,65 +4,27 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:twilio_conversations_chat/twilio_conversations_chat.dart';
-import 'package:twilio_test/services/twilio_token_generator.dart';
+import 'package:twilio_test/services/twilio_credentials_controller.dart';
 import 'package:twilio_video/twilio_video.dart';
 
-const _envAccountSid = String.fromEnvironment('TWILIO_ACCOUNT_SID');
-const _envApiKeySid = String.fromEnvironment('TWILIO_API_KEY_SID');
-const _envApiSecret = String.fromEnvironment('TWILIO_API_SECRET');
-const _envServiceSid = String.fromEnvironment(
-  'TWILIO_CONVERSATIONS_SERVICE_SID',
-);
-const _envIdentity = String.fromEnvironment(
-  'TWILIO_IDENTITY',
-  defaultValue: 'ios-integration-tester',
-);
-
 const _rawVideoToken = String.fromEnvironment('TWILIO_VIDEO_TOKEN');
-const _roomName = String.fromEnvironment(
-  'TWILIO_ROOM_NAME',
-  defaultValue: 'ios-integration-room',
-);
 const _rawChatToken = String.fromEnvironment('TWILIO_CHAT_TOKEN');
 
-String _resolveVideoToken() {
-  if (_rawVideoToken.isNotEmpty) return _rawVideoToken;
-  if (_envAccountSid.isNotEmpty &&
-      _envApiKeySid.isNotEmpty &&
-      _envApiSecret.isNotEmpty) {
-    return TwilioTokenGenerator.generateVideoToken(
-      accountSid: _envAccountSid,
-      apiKeySid: _envApiKeySid,
-      apiKeySecret: _envApiSecret,
-      identity: _envIdentity,
-      roomName: _roomName,
-    );
-  }
-  return '';
-}
-
-String _resolveChatToken() {
-  if (_rawChatToken.isNotEmpty) return _rawChatToken;
-  if (_envAccountSid.isNotEmpty &&
-      _envApiKeySid.isNotEmpty &&
-      _envApiSecret.isNotEmpty &&
-      _envServiceSid.isNotEmpty) {
-    return TwilioTokenGenerator.generateChatToken(
-      accountSid: _envAccountSid,
-      apiKeySid: _envApiKeySid,
-      apiKeySecret: _envApiSecret,
-      identity: _envIdentity,
-      chatServiceSid: _envServiceSid,
-    );
-  }
-  return '';
-}
-
-void main() {
+Future<void> main() async {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  final videoToken = _resolveVideoToken();
-  final chatToken = _resolveChatToken();
+  final creds = TwilioCredentialsController();
+  await creds.loadFromEnvAsset();
+
+  final videoToken =
+      _rawVideoToken.isNotEmpty
+          ? _rawVideoToken
+          : (creds.lastGeneratedVideoToken ?? '');
+  final chatToken =
+      _rawChatToken.isNotEmpty
+          ? _rawChatToken
+          : (creds.lastGeneratedChatToken ?? '');
+  final roomName = creds.defaultRoomName;
 
   group('twilio_conversations_chat iOS integration', () {
     final chat = TwilioConversations.instance;
@@ -197,14 +159,14 @@ void main() {
 
         final initial = await TwilioVideo.connect(
           token: videoToken,
-          roomName: _roomName,
+          roomName: roomName,
           options: const TwilioConnectOptions(
             enableAudio: true,
             enableVideo: false,
             enableDataTracks: true,
           ),
         );
-        expect(initial.name, _roomName);
+        expect(initial.name, roomName);
 
         final event = await connectedFuture.timeout(const Duration(seconds: 15));
         expect(event, isA<RoomConnectedEvent>());

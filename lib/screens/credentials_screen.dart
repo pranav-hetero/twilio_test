@@ -33,12 +33,37 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     _apiKeySecretCtrl = TextEditingController(text: c.apiKeySecret);
     _serviceSidCtrl = TextEditingController(text: c.chatServiceSid);
     _identityCtrl = TextEditingController(text: c.identity);
-    _roomCtrl = TextEditingController(text: 'ios-test-room');
+    _roomCtrl = TextEditingController(text: c.defaultRoomName);
     _ttlCtrl = TextEditingController(text: c.ttlSeconds.toString());
+    c.addListener(_syncFromController);
+  }
+
+  void _syncFromController() {
+    final c = widget.controller;
+    if (_accountSidCtrl.text.isEmpty && c.accountSid.isNotEmpty) {
+      _accountSidCtrl.text = c.accountSid;
+    }
+    if (_apiKeySidCtrl.text.isEmpty && c.apiKeySid.isNotEmpty) {
+      _apiKeySidCtrl.text = c.apiKeySid;
+    }
+    if (_apiKeySecretCtrl.text.isEmpty && c.apiKeySecret.isNotEmpty) {
+      _apiKeySecretCtrl.text = c.apiKeySecret;
+    }
+    if (_serviceSidCtrl.text.isEmpty && c.chatServiceSid.isNotEmpty) {
+      _serviceSidCtrl.text = c.chatServiceSid;
+    }
+    if (_identityCtrl.text == 'ios-tester' && c.identity != 'ios-tester') {
+      _identityCtrl.text = c.identity;
+    }
+    if (_roomCtrl.text == 'ios-test-room' &&
+        c.defaultRoomName != 'ios-test-room') {
+      _roomCtrl.text = c.defaultRoomName;
+    }
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_syncFromController);
     _accountSidCtrl.dispose();
     _apiKeySidCtrl.dispose();
     _apiKeySecretCtrl.dispose();

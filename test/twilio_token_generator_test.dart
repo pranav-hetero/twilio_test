@@ -1,9 +1,24 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twilio_test/services/twilio_credentials_controller.dart';
 import 'package:twilio_test/services/twilio_token_generator.dart';
+
+class _InMemoryAssetBundle extends CachingAssetBundle {
+  final Map<String, String> _assets;
+
+  _InMemoryAssetBundle(this._assets);
+
+  @override
+  Future<ByteData> load(String key) async {
+    final value = _assets[key];
+    if (value == null) throw StateError('Missing asset $key');
+    final bytes = utf8.encode(value);
+    return ByteData.sublistView(Uint8List.fromList(bytes));
+  }
+}
 
 Map<String, dynamic> _decodeJwtPart(String part) {
   final normalized = base64Url.normalize(part);
@@ -140,6 +155,35 @@ void main() {
         'identity': 'auto-user',
         'chat': {'service_sid': serviceSid},
       });
+    });
+
+    test('loadFromEnvAsset populates credentials and generates tokens when launched without dart-define', () async {
+      final controller = TwilioCredentialsController(
+        accountSid: '',
+        apiKeySid: '',
+        apiKeySecret: '',
+        chatServiceSid: '',
+      );
+      expect(controller.hasVideoCredentials, isFalse);
+
+      final bundle = _InMemoryAssetBundle({
+        'env.json': jsonEncode({
+          'TWILIO_ACCOUNT_SID': accountSid,
+          'TWILIO_API_KEY_SID': apiKeySid,
+          'TWILIO_API_SECRET': apiKeySecret,
+          'TWILIO_CONVERSATIONS_SERVICE_SID': serviceSid,
+          'TWILIO_IDENTITY': 'ios-device-tester',
+          'TWILIO_ROOM_NAME': 'ios-device-room',
+        }),
+      });
+
+      await controller.loadFromEnvAsset(bundle: bundle);
+
+      expect(controller.accountSid, accountSid);
+      expect(controller.identity, 'ios-device-tester');
+      expect(controller.defaultRoomName, 'ios-device-room');
+      expect(controller.lastGeneratedVideoToken, isNotNull);
+      expect(controller.lastGeneratedChatToken, isNotNull);
     });
   });
 }

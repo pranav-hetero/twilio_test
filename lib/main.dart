@@ -16,7 +16,9 @@ void main() {
 /// Test harness application for verifying `twilio_video` and
 /// `twilio_conversations_chat` on iOS and cross-platform Flutter.
 class TwilioTestApp extends StatefulWidget {
-  const TwilioTestApp({super.key});
+  final bool autoLoadEnvAsset;
+
+  const TwilioTestApp({super.key, this.autoLoadEnvAsset = true});
 
   @override
   State<TwilioTestApp> createState() => _TwilioTestAppState();
@@ -33,6 +35,9 @@ class _TwilioTestAppState extends State<TwilioTestApp> {
   void initState() {
     super.initState();
     _credentialsController = TwilioCredentialsController();
+    if (widget.autoLoadEnvAsset) {
+      _credentialsController.loadFromEnvAsset();
+    }
     _videoController = TwilioVideoController(onLog: _addLog);
     _chatController = TwilioChatController(onLog: _addLog);
   }

@@ -103,7 +103,7 @@ void main() {
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {
-      await tester.pumpWidget(const TwilioTestApp());
+      await tester.pumpWidget(const TwilioTestApp(autoLoadEnvAsset: false));
       await tester.pumpAndSettle();
 
       Future<void> tapVisible(Key key) async {

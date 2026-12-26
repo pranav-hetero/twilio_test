@@ -64,6 +64,10 @@ class _VideoTestScreenState extends State<VideoTestScreen> {
   void _onCredentialsChanged() {
     final creds = widget.credentialsController;
     if (creds == null) return;
+    if (_roomController.text == _defaultRoomName &&
+        creds.defaultRoomName != _defaultRoomName) {
+      _roomController.text = creds.defaultRoomName;
+    }
     final latest = creds.lastGeneratedVideoToken;
     if (latest != null &&
         (_tokenController.text.isEmpty ||
