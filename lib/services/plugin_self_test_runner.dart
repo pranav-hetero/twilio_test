@@ -368,6 +368,7 @@ class PluginSelfTestRunner extends ChangeNotifier {
     }
 
     String? createdSid;
+    var shutDown = false;
     try {
       final readyFuture = _chat.events.firstWhere((e) => e is ClientReadyEvent);
       await _runStep(
@@ -416,10 +417,18 @@ class PluginSelfTestRunner extends ChangeNotifier {
 
       await _runStep(
         'chat_live_e2e',
-        'Step 6/6: Leaving ${conv.sid} & shutting down...',
+        'Step 6/7: Leaving ${conv.sid}...',
         () => _chat.leaveConversation(conv.sid),
       );
-      return 'Created ${conv.sid}, sent ${msg.sid}, verified getMessages()';
+      createdSid = null;
+      await _runStep(
+        'chat_live_e2e',
+        'Step 7/7: Shutting down client...',
+        _chat.shutdown,
+        timeout: const Duration(seconds: 10),
+      );
+      shutDown = true;
+      return 'Created ${conv.sid}, sent ${msg.sid}, left & shut down';
     } finally {
       if (createdSid != null) {
         try {
@@ -428,9 +437,11 @@ class PluginSelfTestRunner extends ChangeNotifier {
               .timeout(const Duration(seconds: 5));
         } catch (_) {}
       }
-      try {
-        await _chat.shutdown().timeout(const Duration(seconds: 5));
-      } catch (_) {}
+      if (!shutDown) {
+        try {
+          await _chat.shutdown().timeout(const Duration(seconds: 5));
+        } catch (_) {}
+      }
     }
   }
 
