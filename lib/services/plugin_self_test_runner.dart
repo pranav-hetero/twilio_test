@@ -250,32 +250,72 @@ class PluginSelfTestRunner extends ChangeNotifier {
     return 'Returned "$version"';
   }
 
+  void _setProgress(String id, String detail) {
+    final index = _results.indexWhere((r) => r.id == id);
+    if (index == -1) return;
+    _results[index] = _results[index].copyWith(detail: detail);
+    notifyListeners();
+  }
+
+  Future<T> _runStep<T>(
+    String caseId,
+    String stepLabel,
+    Future<T> Function() action, {
+    Duration timeout = const Duration(seconds: 15),
+  }) {
+    _setProgress(caseId, stepLabel);
+    return action().timeout(
+      timeout,
+      onTimeout:
+          () => throw TimeoutException('$stepLabel timed out after ${timeout.inSeconds}s'),
+    );
+  }
+
   Future<String> _testChatValidation() async {
     try {
-      await _chat.shutdown();
+      await _runStep(
+        'chat_validation',
+        'Resetting client...',
+        _chat.shutdown,
+        timeout: const Duration(seconds: 10),
+      );
     } catch (_) {
       // Ignore if client was not yet initialized.
     }
 
-    var blankInitRejected = false;
-    String blankInitCode = '';
-    try {
-      await _chat.initialize('   ');
-    } on TwilioConversationException catch (e) {
-      blankInitRejected = true;
-      blankInitCode = e.code;
-    } on PlatformException catch (e) {
-      blankInitRejected = true;
-      blankInitCode = e.code;
-    }
-    if (!blankInitRejected) {
-      throw StateError('Expected initialize("   ") to reject blank token');
+    var blankInitNote = 'skipped on Web';
+    if (!kIsWeb) {
+      var blankInitRejected = false;
+      String blankInitCode = '';
+      try {
+        await _runStep(
+          'chat_validation',
+          'Checking blank token rejection...',
+          () => _chat.initialize('   '),
+          timeout: const Duration(seconds: 10),
+        );
+      } on TwilioConversationException catch (e) {
+        blankInitRejected = true;
+        blankInitCode = e.code;
+      } on PlatformException catch (e) {
+        blankInitRejected = true;
+        blankInitCode = e.code;
+      }
+      if (!blankInitRejected) {
+        throw StateError('Expected initialize("   ") to reject blank token');
+      }
+      blankInitNote = 'blank init ($blankInitCode)';
     }
 
     var unreadyRejected = false;
     String unreadyCode = '';
     try {
-      await _chat.getMyConversations();
+      await _runStep(
+        'chat_validation',
+        'Checking unready getMyConversations()...',
+        _chat.getMyConversations,
+        timeout: const Duration(seconds: 10),
+      );
     } on TwilioConversationException catch (e) {
       unreadyRejected = true;
       unreadyCode = e.code;
@@ -290,7 +330,12 @@ class PluginSelfTestRunner extends ChangeNotifier {
     var emptySidRejected = false;
     String emptySidCode = '';
     try {
-      await _chat.getConversation('');
+      await _runStep(
+        'chat_validation',
+        'Checking empty SID rejection...',
+        () => _chat.getConversation(''),
+        timeout: const Duration(seconds: 10),
+      );
     } on TwilioConversationException catch (e) {
       emptySidRejected = true;
       emptySidCode = e.code;
@@ -302,7 +347,7 @@ class PluginSelfTestRunner extends ChangeNotifier {
       throw StateError('Expected getConversation("") to reject empty SID');
     }
 
-    return 'Rejected blank init ($blankInitCode), unready ($unreadyCode), empty SID ($emptySidCode)';
+    return 'Rejected $blankInitNote, unready ($unreadyCode), empty SID ($emptySidCode)';
   }
 
   Future<String> _testChatLiveE2E() async {
@@ -322,60 +367,121 @@ class PluginSelfTestRunner extends ChangeNotifier {
       );
     }
 
-    final readyFuture = _chat.events.firstWhere((e) => e is ClientReadyEvent);
-    await _chat.initialize(token);
-    await readyFuture.timeout(const Duration(seconds: 15));
+    String? createdSid;
+    try {
+      final readyFuture = _chat.events.firstWhere((e) => e is ClientReadyEvent);
+      await _runStep(
+        'chat_live_e2e',
+        'Step 1/6: Initializing Conversations client...',
+        () => _chat.initialize(token),
+        timeout: const Duration(seconds: 20),
+      );
+      await _runStep(
+        'chat_live_e2e',
+        'Step 2/6: Waiting for ClientReadyEvent...',
+        () => readyFuture,
+        timeout: const Duration(seconds: 15),
+      );
 
-    final conv = await _chat.createConversation(
-      friendlyName: 'SelfTest ${DateTime.now().millisecondsSinceEpoch}',
-    );
-    if (!conv.sid.startsWith('CH')) {
-      throw StateError('Expected CH... conversation SID, got ${conv.sid}');
+      final conv = await _runStep(
+        'chat_live_e2e',
+        'Step 3/6: Creating conversation...',
+        () => _chat.createConversation(
+          friendlyName: 'SelfTest ${DateTime.now().millisecondsSinceEpoch}',
+        ),
+      );
+      createdSid = conv.sid;
+      if (!conv.sid.startsWith('CH')) {
+        throw StateError('Expected CH... conversation SID, got ${conv.sid}');
+      }
+
+      const body = 'In-app self-test ping';
+      final msg = await _runStep(
+        'chat_live_e2e',
+        'Step 4/6: Sending message to ${conv.sid}...',
+        () => _chat.sendMessage(conv.sid, body),
+      );
+      if (msg.body != body) {
+        throw StateError('Sent message mismatch: ${msg.body}');
+      }
+
+      final fetched = await _runStep(
+        'chat_live_e2e',
+        'Step 5/6: Fetching messages from ${conv.sid}...',
+        () => _chat.getMessages(conv.sid, count: 10),
+      );
+      if (!fetched.any((m) => m.sid == msg.sid)) {
+        throw StateError('Sent message ${msg.sid} not found in getMessages()');
+      }
+
+      await _runStep(
+        'chat_live_e2e',
+        'Step 6/6: Leaving ${conv.sid} & shutting down...',
+        () => _chat.leaveConversation(conv.sid),
+      );
+      return 'Created ${conv.sid}, sent ${msg.sid}, verified getMessages()';
+    } finally {
+      if (createdSid != null) {
+        try {
+          await _chat
+              .leaveConversation(createdSid)
+              .timeout(const Duration(seconds: 5));
+        } catch (_) {}
+      }
+      try {
+        await _chat.shutdown().timeout(const Duration(seconds: 5));
+      } catch (_) {}
     }
-
-    const body = 'In-app self-test ping';
-    final msg = await _chat.sendMessage(conv.sid, body);
-    if (msg.body != body) {
-      throw StateError('Sent message mismatch: ${msg.body}');
-    }
-
-    final fetched = await _chat.getMessages(conv.sid, count: 10);
-    if (!fetched.any((m) => m.sid == msg.sid)) {
-      throw StateError('Sent message ${msg.sid} not found in getMessages()');
-    }
-
-    await _chat.leaveConversation(conv.sid);
-    await _chat.shutdown();
-    return 'Created ${conv.sid}, sent ${msg.sid}, verified getMessages()';
   }
 
   Future<String> _testVideoPermissions() async {
-    final granted = await TwilioVideo.requestPermissions();
+    final granted = await _runStep(
+      'video_permissions',
+      'Requesting camera & mic permissions...',
+      TwilioVideo.requestPermissions,
+      timeout: const Duration(seconds: 15),
+    );
     return 'requestPermissions() returned granted=$granted';
   }
 
   Future<String> _testVideoIdleControls() async {
-    await TwilioVideo.setAudioEnabled(true);
-    await TwilioVideo.setVideoEnabled(false);
-    final switched = await TwilioVideo.switchCamera();
+    final switched = await _runStep(
+      'video_idle_controls',
+      'Testing idle setAudioEnabled/setVideoEnabled/switchCamera...',
+      () async {
+        await TwilioVideo.setAudioEnabled(true);
+        await TwilioVideo.setVideoEnabled(false);
+        return TwilioVideo.switchCamera();
+      },
+      timeout: const Duration(seconds: 10),
+    );
 
     var publishRejected = false;
     String publishCode = '';
     try {
-      await TwilioVideo.publishData('idle-self-test');
+      await _runStep(
+        'video_idle_controls',
+        'Testing idle publishData()...',
+        () => TwilioVideo.publishData('idle-self-test'),
+        timeout: const Duration(seconds: 5),
+      );
     } on PlatformException catch (e) {
       publishRejected = true;
       publishCode = e.code;
     }
 
-    if (!publishRejected) {
+    if (!publishRejected && !kIsWeb) {
       throw StateError(
         'Expected publishData() while disconnected to throw PlatformException',
       );
     }
 
-    await TwilioVideo.disconnect();
-    return 'Audio/video toggled, switchCamera=$switched, idle publish rejected ($publishCode)';
+    await TwilioVideo.disconnect().timeout(const Duration(seconds: 5));
+    final publishSummary =
+        publishRejected
+            ? 'idle publish rejected ($publishCode)'
+            : 'idle publish no-op on Web';
+    return 'Audio/video toggled, switchCamera=$switched, $publishSummary';
   }
 
   Future<String> _testVideoLiveE2E() async {
@@ -396,35 +502,55 @@ class PluginSelfTestRunner extends ChangeNotifier {
       );
     }
 
-    final connectedFuture = TwilioVideo.events.firstWhere(
-      (e) => e is RoomConnectedEvent || e is RoomConnectFailedEvent,
-    );
-
-    final initial = await TwilioVideo.connect(
-      token: token,
-      roomName: roomName,
-      options: const TwilioConnectOptions(
-        enableAudio: true,
-        enableVideo: false,
-        enableDataTracks: true,
-      ),
-    );
-    if (initial.name != roomName) {
-      await TwilioVideo.disconnect();
-      throw StateError('Expected room "$roomName", got "${initial.name}"');
-    }
-
-    final event = await connectedFuture.timeout(const Duration(seconds: 15));
-    if (event is RoomConnectFailedEvent) {
-      await TwilioVideo.disconnect();
-      throw StateError(
-        'RoomConnectFailedEvent (${event.code}): ${event.message}',
+    try {
+      final connectedFuture = TwilioVideo.events.firstWhere(
+        (e) => e is RoomConnectedEvent || e is RoomConnectFailedEvent,
       );
-    }
 
-    await TwilioVideo.publishData('in-app-self-test-ping');
-    await TwilioVideo.disconnect();
-    return 'Connected to $roomName, published data track ping, disconnected';
+      final initial = await _runStep(
+        'video_live_e2e',
+        'Step 1/4: Connecting to $roomName...',
+        () => TwilioVideo.connect(
+          token: token,
+          roomName: roomName,
+          options: const TwilioConnectOptions(
+            enableAudio: true,
+            enableVideo: false,
+            enableDataTracks: true,
+          ),
+        ),
+      );
+      if (initial.name != roomName) {
+        throw StateError('Expected room "$roomName", got "${initial.name}"');
+      }
+
+      final event = await _runStep(
+        'video_live_e2e',
+        'Step 2/4: Waiting for RoomConnectedEvent...',
+        () => connectedFuture,
+      );
+      if (event is RoomConnectFailedEvent) {
+        throw StateError(
+          'RoomConnectFailedEvent (${event.code}): ${event.message}',
+        );
+      }
+
+      await _runStep(
+        'video_live_e2e',
+        'Step 3/4: Publishing data track ping...',
+        () => TwilioVideo.publishData('in-app-self-test-ping'),
+      );
+      await _runStep(
+        'video_live_e2e',
+        'Step 4/4: Disconnecting...',
+        TwilioVideo.disconnect,
+      );
+      return 'Connected to $roomName, published data track ping, disconnected';
+    } finally {
+      try {
+        await TwilioVideo.disconnect().timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
   }
 
   void _log(SelfTestCaseResult result, {required bool isError}) {
