@@ -4,7 +4,9 @@ import 'models/event_log_entry.dart';
 import 'screens/conversations_test_screen.dart';
 import 'screens/credentials_screen.dart';
 import 'screens/event_log_screen.dart';
+import 'screens/self_test_screen.dart';
 import 'screens/video_test_screen.dart';
+import 'services/plugin_self_test_runner.dart';
 import 'services/twilio_chat_controller.dart';
 import 'services/twilio_credentials_controller.dart';
 import 'services/twilio_video_controller.dart';
@@ -29,6 +31,7 @@ class _TwilioTestAppState extends State<TwilioTestApp> {
   late final TwilioCredentialsController _credentialsController;
   late final TwilioVideoController _videoController;
   late final TwilioChatController _chatController;
+  late final PluginSelfTestRunner _selfTestRunner;
   int _currentIndex = 0;
 
   @override
@@ -40,6 +43,10 @@ class _TwilioTestAppState extends State<TwilioTestApp> {
     }
     _videoController = TwilioVideoController(onLog: _addLog);
     _chatController = TwilioChatController(onLog: _addLog);
+    _selfTestRunner = PluginSelfTestRunner(
+      credentialsController: _credentialsController,
+      onLog: _addLog,
+    );
   }
 
   void _addLog(EventLogEntry entry) {
@@ -61,6 +68,7 @@ class _TwilioTestAppState extends State<TwilioTestApp> {
 
   @override
   void dispose() {
+    _selfTestRunner.dispose();
     _credentialsController.dispose();
     _videoController.dispose();
     _chatController.dispose();
@@ -89,6 +97,10 @@ class _TwilioTestAppState extends State<TwilioTestApp> {
               credentialsController: _credentialsController,
             ),
             CredentialsScreen(controller: _credentialsController),
+            SelfTestScreen(
+              runner: _selfTestRunner,
+              credentialsController: _credentialsController,
+            ),
             EventLogScreen(entries: _logs, onClear: _clearLogs),
           ],
         ),
@@ -113,6 +125,12 @@ class _TwilioTestAppState extends State<TwilioTestApp> {
               icon: Icon(Icons.key_outlined),
               selectedIcon: Icon(Icons.key),
               label: 'Keys',
+            ),
+            const NavigationDestination(
+              key: Key('nav_tests_tab'),
+              icon: Icon(Icons.science_outlined),
+              selectedIcon: Icon(Icons.science),
+              label: 'Tests',
             ),
             NavigationDestination(
               key: const Key('nav_events_tab'),
