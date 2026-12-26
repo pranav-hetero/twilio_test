@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:twilio_video/twilio_video.dart';
 
@@ -403,21 +404,29 @@ class _VideoTestScreenState extends State<VideoTestScreen> {
                     const SizedBox(height: 8),
                     if ((ctrl.roomState == TwilioRoomState.connected ||
                             ctrl.roomState == TwilioRoomState.reconnected ||
-                            ctrl.forceLocalPreview) &&
+                            (!kIsWeb && ctrl.forceLocalPreview)) &&
                         ctrl.videoEnabled)
                       SizedBox(
                         height: 180,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: TwilioVideoView(
-                            key: ValueKey(
-                              'local_${room?.sid ?? 'preview'}_${ctrl.localVideoTrackSid ?? 'none'}_${ctrl.isFrontCamera}_$_scaleType',
-                            ),
-                            isLocal: true,
-                            mirror: ctrl.isFrontCamera,
-                            scaleType: _scaleType,
-                          ),
-                        ),
+                        child:
+                            kIsWeb
+                                ? TwilioVideoView(
+                                  key: const ValueKey('local_web_view'),
+                                  isLocal: true,
+                                  mirror: false,
+                                  scaleType: _scaleType,
+                                )
+                                : ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: TwilioVideoView(
+                                    key: ValueKey(
+                                      'local_${room?.sid ?? 'preview'}_${ctrl.localVideoTrackSid ?? 'none'}_${ctrl.isFrontCamera}_$_scaleType',
+                                    ),
+                                    isLocal: true,
+                                    mirror: ctrl.isFrontCamera,
+                                    scaleType: _scaleType,
+                                  ),
+                                ),
                       )
                     else
                       Container(
@@ -440,9 +449,15 @@ class _VideoTestScreenState extends State<VideoTestScreen> {
                       ),
                       const SizedBox(height: 8),
                       ...ctrl.remoteParticipants.map((participant) {
+                        final subscribedTracks =
+                            participant.videoTracks
+                                .where(
+                                  (t) => t.sid.isNotEmpty && t.isSubscribed,
+                                )
+                                .toList();
                         final trackSid =
-                            participant.videoTracks.isNotEmpty
-                                ? participant.videoTracks.first.sid
+                            subscribedTracks.isNotEmpty
+                                ? subscribedTracks.first.sid
                                 : null;
                         return Container(
                           margin: const EdgeInsets.only(bottom: 8),
@@ -464,7 +479,7 @@ class _VideoTestScreenState extends State<VideoTestScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '${participant.identity} (${participant.sid}) • NQ: ${participant.networkQualityLevel.name}',
+                                '${participant.identity} (${participant.sid}) • NQ: ${participant.networkQualityLevel.name} • SubscribedVideo: ${subscribedTracks.length}/${participant.videoTracks.length}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -474,11 +489,21 @@ class _VideoTestScreenState extends State<VideoTestScreen> {
                                 SizedBox(
                                   height: 160,
                                   child: TwilioVideoView(
-                                    key: ValueKey('remote_$trackSid'),
+                                    key: ValueKey('remote_${trackSid}_sub'),
                                     trackSid: trackSid,
                                   ),
                                 ),
-                              ],
+                              ] else
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    'Waiting for remote video track subscription...',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.black54,
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         );
